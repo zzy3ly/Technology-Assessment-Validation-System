@@ -33,7 +33,7 @@ function open() { return render(<ThemeProvider><App /></ThemeProvider>); }
 
 test('renders workspace and real registered skills', async () => {
   open();
-  expect(screen.getByText('可验证的答案。')).toBeInTheDocument();
+  expect(screen.getByText('随时可以开始。')).toBeInTheDocument();
   await screen.findByText('本地服务已连接');
   fireEvent.click(screen.getByRole('button', { name: /Skill 库/ }));
   await screen.findByRole('heading', { name: 'test-driven-code-repair' });

@@ -58,7 +58,7 @@ docker compose --profile core up -d redis searxng
 .\start_web.ps1 -SkipBuild -Background
 ```
 
-Open `http://127.0.0.1:7777`. The Web service is intentionally bound to localhost. See [WEB_GUIDE.md](./WEB_GUIDE.md) for API and troubleshooting details.
+Open `http://127.0.0.1:7777`. The Web service is intentionally bound to localhost. See [WEB_GUIDE.md](./docs/WEB_GUIDE.md) for API and troubleshooting details.
 
 ## Testing
 
@@ -72,3 +72,5 @@ Live model tests may consume API credits. Search and model credentials belong on
 ## Attribution and license
 
 This project is a derivative work based on [AgenticSeek](https://github.com/Fosowl/agenticSeek), licensed under the GNU General Public License v3.0. This version adds the reliability-focused workflow, recovery, reflection/evaluation, Skill support, and Web execution interface. See [LICENSE](./LICENSE), [the open-source guide](./docs/OPEN_SOURCE_GUIDE.md), and [SECURITY.md](./SECURITY.md).
+
+[项目目录与测试分类 / Repository layout](./docs/PROJECT_STRUCTURE.md)

@@ -56,7 +56,7 @@ docker compose --profile core up -d redis searxng
 .\start_web.ps1 -SkipBuild -Background
 ```
 
-打开 `http://127.0.0.1:7777`。服务默认只监听本机地址。更多 API 和故障排查说明见 [WEB_GUIDE.md](./WEB_GUIDE.md)。
+打开 `http://127.0.0.1:7777`。服务默认只监听本机地址。更多 API 和故障排查说明见 [WEB_GUIDE.md](./docs/WEB_GUIDE.md)。
 
 ## 测试
 
@@ -70,3 +70,5 @@ docker compose --profile core up -d redis searxng
 ## 二次开发与许可证
 
 本项目基于 [AgenticSeek](https://github.com/Fosowl/agenticSeek) 二次开发，遵循 GNU General Public License v3.0。本版本新增可靠工作流、故障恢复、反思评估、Skill 和 Web 执行界面。详见 [LICENSE](./LICENSE)、[开源仓库说明](./docs/OPEN_SOURCE_GUIDE.md) 和 [SECURITY.md](./SECURITY.md)。
+
+[项目目录与测试分类 / Repository layout](./docs/PROJECT_STRUCTURE.md)

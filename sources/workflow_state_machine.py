@@ -28,6 +28,7 @@ class WorkflowEvent(str, Enum):
     START_PLANNING = "start_planning"
     PLAN_CREATED = "plan_created"
     PLAN_FAILED = "plan_failed"
+    PLAN_REFINED = "plan_refined"
     STEP_STARTED = "step_started"
     STEP_SUCCEEDED = "step_succeeded"
     STEP_FAILED = "step_failed"
@@ -53,6 +54,7 @@ TRANSITIONS: dict[tuple[WorkflowState, WorkflowEvent], WorkflowState] = {
     (WorkflowState.PLANNING, WorkflowEvent.PLAN_CREATED): WorkflowState.READY,
     (WorkflowState.PLANNING, WorkflowEvent.PLAN_FAILED): WorkflowState.FAILED,
     (WorkflowState.READY, WorkflowEvent.STEP_STARTED): WorkflowState.RUNNING,
+    (WorkflowState.READY, WorkflowEvent.PLAN_REFINED): WorkflowState.READY,
     (WorkflowState.RUNNING, WorkflowEvent.STEP_SUCCEEDED): WorkflowState.READY,
     (WorkflowState.RUNNING, WorkflowEvent.STEP_FAILED): WorkflowState.RETRYING,
     (WorkflowState.RETRYING, WorkflowEvent.STEP_STARTED): WorkflowState.RUNNING,
@@ -109,6 +111,12 @@ class WorkflowContext:
     selected_skill: dict[str, str] = field(default_factory=dict)
     skill_validation: dict[str, Any] = field(default_factory=dict)
     review_contexts: dict[str, dict[str, Any]] = field(default_factory=dict)
+    planning_observations: list[dict[str, Any]] = field(default_factory=list)
+    planning_query_count: int = 0
+    max_planning_queries: int = 4
+    plan_refinement_count: int = 0
+    max_plan_refinements: int = 2
+    pending_refinement: str | None = None
 
     @property
     def is_terminal(self) -> bool:
@@ -152,6 +160,11 @@ class WorkflowContext:
             if not isinstance(item, (list, tuple)) or len(item) != 2 or not isinstance(item[1], dict):
                 raise ValueError(f"plan item {index} must be [name, task]")
             task = item[1]
+            if "refine_after" in task and (
+                type(task["refine_after"]) is not bool or
+                (task["refine_after"] and task.get("agent") not in ("file", "web"))
+            ):
+                raise ValueError("refine_after requires a boolean on a file/web investigation step")
             task_id = str(task.get("id", "")).strip()
             agent = str(task.get("agent", "")).strip()
             description = str(task.get("task", "")).strip()
@@ -226,9 +239,24 @@ class WorkflowContext:
         next_cursor = self.cursor + 1
         if len(plan) <= next_cursor:
             raise ValueError("replanned workflow contains no recovery step")
-        self.plan = plan
+        self._validate_prefix(plan, next_cursor)
+        self.plan = self.plan[:next_cursor] + plan[next_cursor:]
         self.cursor = next_cursor
         self.replan_count += 1
+
+    def _validate_prefix(self, plan: list[list[Any]], end: int) -> None:
+        if len(plan) < end or any(plan[i][1] != self.plan[i][1] for i in range(end)):
+            raise ValueError("revised plan changes the executed prefix")
+
+    def install_refined_tail(self, plan: list[list[Any]]) -> None:
+        """Refine pending work without replaying or rewriting any executed node."""
+        if self.state != WorkflowState.READY:
+            raise InvalidTransition("plan refinement requires READY")
+        self._validate_plan(plan)
+        self._validate_prefix(plan, self.cursor)
+        if len(plan) <= self.cursor:
+            raise ValueError("refined plan must retain pending work")
+        self.plan = self.plan[:self.cursor] + plan[self.cursor:]
 
     def trace(self) -> list[dict[str, str]]:
         return [
@@ -271,6 +299,12 @@ class WorkflowContext:
             "selected_skill": self.selected_skill,
             "skill_validation": self.skill_validation,
             "review_contexts": self.review_contexts,
+            "planning_observations": self.planning_observations,
+            "planning_query_count": self.planning_query_count,
+            "max_planning_queries": self.max_planning_queries,
+            "plan_refinement_count": self.plan_refinement_count,
+            "max_plan_refinements": self.max_plan_refinements,
+            "pending_refinement": self.pending_refinement,
             "terminal": self.is_terminal,
         }
 
@@ -302,6 +336,12 @@ class WorkflowContext:
         context.selected_skill = dict(payload.get("selected_skill", {}))
         context.skill_validation = dict(payload.get("skill_validation", {}))
         context.review_contexts = dict(payload.get("review_contexts", {}))
+        context.planning_observations = list(payload.get("planning_observations", []))
+        context.planning_query_count = int(payload.get("planning_query_count", 0))
+        context.max_planning_queries = int(payload.get("max_planning_queries", 4))
+        context.plan_refinement_count = int(payload.get("plan_refinement_count", 0))
+        context.max_plan_refinements = int(payload.get("max_plan_refinements", 2))
+        context.pending_refinement = payload.get("pending_refinement")
         state = WorkflowState(str(payload.get("current_state", WorkflowState.READY.value)))
         # A process may have died while RUNNING/RETRYING/REPLANNING. Resume from
         # READY at the same cursor so only the incomplete node is replayed.

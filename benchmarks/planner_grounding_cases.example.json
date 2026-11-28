@@ -1,0 +1,11 @@
+{
+  "scope": "One development smoke case only; extend with independent projects before claiming gains.",
+  "cases": [
+    {
+      "id": "email-repair",
+      "fixture": "fixtures/code_project",
+      "query": "检查这个项目，复现并修复已有测试暴露的问题。保持已有测试不变，运行测试验证，并说明修改。",
+      "verify_command": ["{python}", "-m", "unittest", "discover", "-v"]
+    }
+  ]
+}

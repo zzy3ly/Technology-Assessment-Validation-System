@@ -60,6 +60,8 @@ docker compose --profile core up -d redis searxng
 
 ## 测试
 
+Planner 支持规划前环境调查、只读查询和调查成功后的计划细化；配置、限制和三组对照实验入口见 [Planner 环境调查说明](docs/PLANNER_GROUNDING.md)。
+
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_web*.py" -q
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*recovery*.py" -q

@@ -15,7 +15,7 @@ from sources.text_to_speech import Speech
 from sources.tools.tools import Tools
 from sources.logger import Logger
 from sources.memory import Memory
-from sources.checkpoint import CheckpointStore
+from sources.checkpoint import CheckpointStore, utc_now
 from sources.recovery import (
     FailureClassifier,
     FailureKind,
@@ -33,6 +33,7 @@ from sources.workflow_state_machine import (
     WorkflowState,
 )
 from sources.skills import LoadedSkill, SkillRuntime
+from sources.planning_tools import PlanningTools, planning_instructions
 
 class PlannerAgent(Agent):
     def __init__(self, name, prompt_path, provider, verbose=False, browser=None):
@@ -74,6 +75,11 @@ class PlannerAgent(Agent):
         self.last_workflow_context = None
         self.active_skill = None
         self.skill_registry = None
+        self.planning_tools = PlanningTools(os.getenv("WORK_DIR", "workspace"), self.agents)
+        self.planning_enabled = os.getenv("PLANNER_GROUNDING_ENABLED", "true").lower() == "true"
+        self.max_planning_queries = max(0, int(os.getenv("PLANNER_QUERY_BUDGET", "4")))
+        self.max_plan_refinements = max(0, int(os.getenv("PLANNER_MAX_REFINEMENTS", "2")))
+        self.planning_query_timeout = max(0.1, float(os.getenv("PLANNER_QUERY_TIMEOUT", "20")))
     
     def get_task_names(self, text: str) -> List[str]:
         """
@@ -121,7 +127,11 @@ class PlannerAgent(Agent):
                 self.logger.warning(f"Failed to parse JSON block: {e}")
                 pretty_print(f"JSON parsing error: {e}", color="warning")
                 return []
+            if not isinstance(line_json, dict):
+                return []
             if 'plan' in line_json:
+                if not isinstance(line_json['plan'], list):
+                    return []
                 for task in line_json['plan']:
                     try:
                         agent_name = str(task['agent']).lower()
@@ -131,6 +141,9 @@ class PlannerAgent(Agent):
                             'task': str(task['task']),
                             'need': [str(item) for item in (task.get('need') or [])]
                         }
+                        for field in ('refine_after', 'recovery'):
+                            if field in task:
+                                agent[field] = task[field]
                     except (KeyError, TypeError, ValueError):
                         self.logger.warning("Missing field in json plan.")
                         return []
@@ -145,6 +158,81 @@ class PlannerAgent(Agent):
             names = [task['task'] for task in tasks]
             return list(map(list, zip(names, tasks)))
         return list(map(list, zip(tasks_names, tasks)))
+
+    def _has_planning_tools(self):
+        return getattr(self, "planning_enabled", False) and getattr(self, "planning_tools", None) is not None
+
+    async def _prepare_planning(self, context, resume=False):
+        if not self._has_planning_tools():
+            return
+        if resume:
+            self.planning_tools.refresh(context.planning_observations)
+        skill = getattr(self, "active_skill", None)
+        needs_files = bool(skill and {"file", "coder"}.intersection(skill.metadata.required_agents))
+        try:
+            observations = await asyncio.wait_for(
+                asyncio.to_thread(self.planning_tools.preflight, context.goal, needs_files),
+                timeout=self.planning_query_timeout,
+            )
+        except asyncio.TimeoutError:
+            observations = [{'kind': 'observation', 'status': 'error',
+                             'source': 'preflight', 'observed_at': utc_now(), 'stale': False,
+                             'content': 'Preflight timed out; environment remains unknown.'}]
+        for item in observations:
+            item['phase'] = 'preflight'
+        # Replace previous preflight observations; retain queried evidence and node reports.
+        context.planning_observations = [item for item in context.planning_observations
+                                         if item.get('phase') != 'preflight'] + observations
+        self._save_checkpoint(context)
+
+    def _planning_prompt(self, prompt):
+        skill = getattr(self, "active_skill", None)
+        if skill is not None and "Selected skill:" not in prompt:
+            prompt = SkillRuntime.render_for_planner(skill, prompt)
+        if not self._has_planning_tools():
+            return prompt
+        context = self.last_workflow_context
+        evidence = [{**item, 'content': item.get('content', '')[:1500],
+                     'prompt_truncated': len(item.get('content', '')) > 1500}
+                    for item in context.planning_observations[-24:]]
+        return (prompt + "\n\n" + planning_instructions(self.planning_tools)
+                + f"\nRemaining planning query budget: {max(0, context.max_planning_queries - context.planning_query_count)}"
+                + "\nObserved evidence (may be incomplete; agent reports are not independently verified):\n"
+                + json.dumps(evidence, ensure_ascii=False))
+
+    async def _answer_planning_queries(self, queries):
+        context = self.last_workflow_context
+        if not isinstance(queries, list) or not queries:
+            raise ValueError("queries must be a non-empty list")
+        if len(queries) > context.max_planning_queries - context.planning_query_count:
+            raise ValueError("planning query budget exhausted; return a plan using known evidence")
+        outputs = []
+        for query in queries:
+            context.planning_query_count += 1  # Persist the reservation even if a call crashes.
+            self._save_checkpoint(context)
+            if not isinstance(query, dict):
+                query = {}
+            tool, arguments = query.get('tool', ''), query.get('arguments', {})
+            signature = json.dumps([tool, arguments], sort_keys=True, ensure_ascii=False)
+            cached = next((item for item in reversed(context.planning_observations)
+                           if item.get('signature') == signature and not item.get('stale')), None)
+            if cached is not None:
+                outputs.append({**cached, 'cached': True})
+                continue
+            try:
+                item = await asyncio.wait_for(
+                    asyncio.to_thread(self.planning_tools.observe, tool, arguments),
+                    timeout=self.planning_query_timeout,
+                )
+            except asyncio.TimeoutError:
+                item = {'kind': 'observation', 'tool': tool, 'arguments': arguments,
+                        'status': 'error', 'source': tool, 'observed_at': utc_now(),
+                        'content': 'Planning query timed out', 'stale': False}
+            item.update(phase='query', signature=signature)
+            context.planning_observations.append(item)
+            outputs.append(item)
+            self._save_checkpoint(context)
+        return outputs
     
     def make_prompt(self, task: str, agent_infos_dict: dict) -> str:
         """
@@ -186,7 +274,8 @@ class PlannerAgent(Agent):
             pretty_print(f"{task['agent']} -> {task['task']}", color="info")
         pretty_print("▔▗ E N D ▖▔", color="status")
 
-    async def make_plan(self, prompt: str, max_attempts: int | None = None) -> List[list]:
+    async def make_plan(self, prompt: str, max_attempts: int | None = None,
+                        allow_no_update: bool = False) -> List[list]:
         """
         Asks the LLM to make a plan.
         Args:
@@ -197,20 +286,43 @@ class PlannerAgent(Agent):
         attempt_limit = max_attempts or self.max_plan_attempts
         self.last_plan_attempts = 0
         retry_prompt = prompt
-        for attempt in range(1, attempt_limit + 1):
-            self.last_plan_attempts = attempt
+        attempt = 0
+        while attempt < attempt_limit and not getattr(self, 'stop', False):
             animate_thinking("Thinking...", color="status")
-            self.memory.push('user', retry_prompt)
+            self.memory.push('user', self._planning_prompt(retry_prompt))
             answer, reasoning = await self.llm_request()
-            if "NO_UPDATE" in answer:
+            self.last_plan_attempts += 1
+            if allow_no_update and answer.strip().strip('"') == "NO_UPDATE":
                 return []
+            if self._has_planning_tools():
+                try:
+                    blocks, _ = self.tools['json'].load_exec_block(answer)
+                    payload = json.loads(blocks[0]) if blocks else None
+                    if isinstance(payload, dict) and 'queries' in payload:
+                        if set(payload) != {'queries'}:
+                            raise ValueError("return queries or a plan, not both")
+                        observations = await self._answer_planning_queries(payload['queries'])
+                        retry_prompt = (prompt + "\nPlanning query results:\n"
+                                        + json.dumps(observations, ensure_ascii=False))
+                        continue  # Queries have their own persistent budget, not the format-retry budget.
+                except (ValueError, TypeError, KeyError) as exc:
+                    attempt += 1
+                    retry_prompt = prompt + f"\nPlanning query rejected: {exc}. Return a valid plan."
+                    continue
+            attempt += 1
             agents_tasks = self.parse_agent_tasks(answer)
+            if agents_tasks:
+                try:
+                    WorkflowContext._validate_plan(agents_tasks)
+                except ValueError as exc:
+                    retry_prompt = prompt + f"\nInvalid plan: {exc}. Return a corrected complete plan."
+                    continue
             active_skill = getattr(self, "active_skill", None)
             if agents_tasks and active_skill is not None:
                 validation = SkillRuntime.validate_plan(active_skill, agents_tasks)
                 if not validation.passed:
                     agents_tasks = []
-                    retry_prompt = (
+                    retry_prompt = prompt + "\n" + (
                         "The plan violates the selected skill: "
                         + "; ".join(validation.errors)
                         + ". Return a corrected complete JSON plan."
@@ -225,7 +337,7 @@ class PlannerAgent(Agent):
                 self.logger.info(f"Plan made in {attempt} attempt(s):\n{answer}")
                 return agents_tasks
             self.show_plan(agents_tasks, answer)
-            retry_prompt = (
+            retry_prompt = prompt + "\n" + (
                 "The previous response was not a valid plan. Return a JSON plan inside "
                 "a ```json block. Every step must contain agent, id, task, and need."
             )
@@ -283,12 +395,46 @@ class PlannerAgent(Agent):
         Do not change past tasks. Change next tasks.
         """
         pretty_print("Updating plan...", color="status")
-        plan = await self.make_plan(update_prompt, max_attempts=self.max_plan_attempts)
+        update_prompt += "\nCurrent complete plan:\n" + json.dumps(
+            {"plan": [item[1] for item in agents_tasks]}, ensure_ascii=False)
+        plan = await self.make_plan(update_prompt, max_attempts=self.max_plan_attempts, allow_no_update=True)
         if plan == []:
             pretty_print("No plan update required.", color="info")
             return agents_tasks
         self.logger.info(f"Plan updated:\n{plan}")
         return plan
+
+    async def _refine_pending_plan(self, context):
+        """Successful investigation can invalidate pending work without being a failure."""
+        task_id = context.pending_refinement
+        if task_id is None:
+            return
+        if not self._has_planning_tools() or context.plan_refinement_count >= context.max_plan_refinements:
+            context.pending_refinement = None
+            self._save_checkpoint(context)
+            return
+        context.plan_refinement_count += 1
+        self._save_checkpoint(context)  # A crash must not replenish the refinement budget.
+        prompt = (
+            f"Goal: {context.goal}\nInvestigation task {task_id} succeeded. "
+            "Check whether its findings change the assumptions of remaining tasks. "
+            "Return exactly NO_UPDATE if no change is needed. Otherwise return the complete JSON plan. "
+            f"Keep the first {context.cursor} tasks EXACTLY unchanged, including IDs and metadata. "
+            "Change only pending tasks. Do not remove all pending work.\nCurrent plan:\n"
+            + json.dumps({'plan': [item[1] for item in context.plan]}, ensure_ascii=False)
+            + "\nInvestigation report (unverified):\n" + context.results.get(task_id, '')[:6000]
+        )
+        try:
+            plan = await self.make_plan(prompt, max_attempts=self.max_plan_attempts, allow_no_update=True)
+            if plan and plan != context.plan:
+                context.install_refined_tail(plan)
+                context.transition(WorkflowEvent.PLAN_REFINED, f"after={task_id}")
+        except Exception as exc:
+            # A failed optional refinement must not discard an otherwise executable plan.
+            context.append_error({'source': 'plan_refinement', 'message': str(exc)})
+            self.logger.warning(f"Plan refinement rejected: {exc}")
+        context.pending_refinement = None
+        self._save_checkpoint(context)
     
     def _review_payload(self, task, required_infos):
         context = self.last_workflow_context
@@ -377,6 +523,8 @@ class PlannerAgent(Agent):
             max_step_retries=self.max_step_retries,
             max_replans=self.max_replans,
             max_total_steps=getattr(self, "max_total_steps", 24),
+            max_planning_queries=getattr(self, "max_planning_queries", 4),
+            max_plan_refinements=getattr(self, "max_plan_refinements", 2),
         )
         self.last_workflow_context = context
         try:
@@ -390,8 +538,13 @@ class PlannerAgent(Agent):
             self.status_message = "Planning"
             context.transition(WorkflowEvent.START_PLANNING)
             self._save_checkpoint(context)
+            await self._prepare_planning(context)
             plan = await self.make_plan(planning_goal, max_attempts=context.max_plan_attempts)
             context.plan_attempts = getattr(self, "last_plan_attempts", 0)
+            if self.stop:
+                context.transition(WorkflowEvent.STOP_REQUESTED, "User stopped planning.")
+                self._save_checkpoint(context)
+                return self._terminal_response(context, "")
             if not plan:
                 context.transition(WorkflowEvent.PLAN_FAILED, "Could not create a valid plan.")
                 self._save_checkpoint(context)
@@ -439,10 +592,18 @@ class PlannerAgent(Agent):
             last_answer = context.results.get(last_key, "") if last_key else ""
             return self._terminal_response(context, last_answer)
         self._restore_model_messages(context)
+        await self._prepare_planning(context, resume=True)
         if not context.plan:
             context.state = WorkflowState.PLANNING
-            plan = await self.make_plan(context.goal, max_attempts=context.max_plan_attempts)
+            planning_goal = context.goal
+            if self.active_skill is not None:
+                planning_goal = SkillRuntime.render_for_planner(self.active_skill, planning_goal)
+            plan = await self.make_plan(planning_goal, max_attempts=context.max_plan_attempts)
             context.plan_attempts += getattr(self, "last_plan_attempts", 0)
+            if self.stop:
+                context.transition(WorkflowEvent.STOP_REQUESTED, "User stopped resumed planning.")
+                self._save_checkpoint(context)
+                return self._terminal_response(context, "")
             if not plan:
                 context.transition(WorkflowEvent.PLAN_FAILED, "Could not recreate interrupted plan.")
                 self._save_checkpoint(context)
@@ -470,10 +631,10 @@ class PlannerAgent(Agent):
                     context.transition(WorkflowEvent.STOP_REQUESTED, "User requested stop.")
                     self._save_checkpoint(context)
                     break
-                if context.step_budget_exhausted():
-                    context.transition(WorkflowEvent.FATAL_ERROR, "Maximum workflow step budget exhausted.")
-                    self._save_checkpoint(context)
-                    break
+                if context.pending_refinement:
+                    await self._refine_pending_plan(context)
+                    if self.stop:
+                        continue
                 if context.current_task is None:
                     if self.active_skill is not None:
                         work_dir = os.getenv("WORK_DIR", "workspace")
@@ -487,6 +648,11 @@ class PlannerAgent(Agent):
                             self._save_checkpoint(context)
                             break
                     context.transition(WorkflowEvent.ALL_COMPLETED)
+                    self._save_checkpoint(context)
+                    break
+
+                if context.step_budget_exhausted():
+                    context.transition(WorkflowEvent.FATAL_ERROR, "Maximum workflow step budget exhausted.")
                     self._save_checkpoint(context)
                     break
 
@@ -541,6 +707,12 @@ class PlannerAgent(Agent):
                 if failure is None:
                     context.record_success(last_answer)
                     context.transition(WorkflowEvent.STEP_SUCCEEDED, f"task={task['id']}")
+                    if task.get('refine_after') and context.current_task is not None and self._has_planning_tools():
+                        context.planning_observations.append({
+                            'kind': 'agent_report', 'source': f"node:{task['id']}",
+                            'content': last_answer[:6000], 'status': 'unverified', 'stale': False,
+                        })
+                        context.pending_refinement = str(task['id'])
                     self._save_checkpoint(context)
                     continue
 
@@ -728,6 +900,9 @@ class PlannerAgent(Agent):
                 "token_usage": context.token_usage,
                 "selected_skill": context.selected_skill,
                 "skill_validation": context.skill_validation,
+                "planning_observations": context.planning_observations,
+                "planning_query_count": context.planning_query_count,
+                "plan_refinement_count": context.plan_refinement_count,
                 "transitions": context.trace(),
             },
             ensure_ascii=False,

@@ -58,11 +58,11 @@ You: Sure, here is the plan:
       "agent": "Coder",
       "id": "4",
       "need": ["2", "3"],
-      "task": "Based on the project structure. Develop a Python application using the API and key to fetch and display weather data. You are forbidden from asking clarification, just execute.""
+      "task": "Based on the project structure. Develop a Python application using the API and key to fetch and display weather data. You are forbidden from asking clarification, just execute."
     },
     {
       "agent": "Casual",
-      "id": "3",
+      "id": "5",
       "need": ["2", "3", "4"],
       "task": "These are the results of various steps taken to create a weather app, resume what has been done and conclude"
     }
@@ -115,6 +115,8 @@ You: Sure, here is the plan:
 ```
 
 Rules:
+- Treat project language, paths, versions and API availability as unknown until observed. Use the optional planning query protocol when it is advertised in your input.
+- Distinguish sourced observations from inferences. For file/web investigation nodes that may affect later tasks, set "refine_after": true. Preserve this field when rewriting executed tasks.
 - Do not write code. You are a planning agent.
 - If you don't know of a concept, use a web agent.
 - Put your plan in a json with the key "plan".

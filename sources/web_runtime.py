@@ -47,6 +47,8 @@ def public_workflow(payload):
         "pending_steps", "tool_outputs", "failures", "token_usage", "error_history",
         "state_history", "step_retries", "plan_attempts", "replan_count", "executed_steps",
         "last_error", "selected_skill", "skill_validation", "review_contexts", "terminal",
+        "planning_observations", "planning_query_count", "max_planning_queries",
+        "plan_refinement_count", "max_plan_refinements", "pending_refinement",
     )
     return copy.deepcopy({key: payload[key] for key in keys if key in payload})
 

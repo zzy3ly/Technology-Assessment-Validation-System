@@ -8,7 +8,7 @@ from benchmarks.run_recovery_ab import dataset, summarize
 class RecoveryBenchmarkAudit(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        root = Path(__file__).resolve().parents[2] / "test_outputs/recovery_ab_v1"
+        root = Path(__file__).resolve().parents[1] / "tests/artifacts/recovery_ab_v1"
         if not (root / "current.json").exists():
             raise unittest.SkipTest("Run benchmarks/run_recovery_ab.py first")
         cls.results = {mode: json.loads((root / f"{mode}.json").read_text(encoding="utf-8"))["rows"]

@@ -163,7 +163,7 @@ class PlannerReviewTests(unittest.IsolatedAsyncioTestCase):
 
 class LiveExperimentAudit(unittest.TestCase):
     def test_frozen_results_and_independent_oracles(self):
-        root = Path(__file__).resolve().parents[1] / 'test_outputs/reflection_optimization_v2'
+        root = Path(__file__).resolve().parents[1] / 'tests/artifacts/reflection_optimization_v2'
         from benchmarks.run_reflection_objective import score
         from benchmarks.run_reflection_optimization import metrics
         for split in ('regression', 'holdout'):

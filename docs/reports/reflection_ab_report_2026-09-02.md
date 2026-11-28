@@ -62,8 +62,8 @@ set and more model seeds are required before making a production-level claim.
 
 ## Reproduction files
 
-- Raw run 1: `test_outputs/reflection_ab.jsonl`
-- Raw run 2: `test_outputs/reflection_ab_run2.jsonl`
-- Raw run 3: `test_outputs/reflection_ab_run3.jsonl`
-- Post-optimization validation: `test_outputs/reflection_ab_v2_validation.jsonl`
+- Raw run 1: `tests/artifacts/reflection_ab.jsonl`
+- Raw run 2: `tests/artifacts/reflection_ab_run2.jsonl`
+- Raw run 3: `tests/artifacts/reflection_ab_run3.jsonl`
+- Post-optimization validation: `tests/artifacts/reflection_ab_v2_validation.jsonl`
 - Per-run summaries use the matching `.summary.json` files.

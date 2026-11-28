@@ -5,7 +5,7 @@ const path = require('path');
 const assert = require('assert');
 
 (async () => {
-  const output = path.resolve(__dirname, '../.web-runtime/screenshots');
+  const output = path.resolve(__dirname, '../artifacts/smoke/screenshots');
   fs.mkdirSync(output, { recursive: true });
   const browser = await chromium.launch({
     headless: true,

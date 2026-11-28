@@ -165,7 +165,7 @@ def summarize(rows):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output", type=Path, default=ROOT / "test_outputs/reflection_objective_v1")
+    parser.add_argument("--output", type=Path, default=ROOT / "tests/artifacts/reflection_objective_v1")
     parser.add_argument("--limit", type=int, default=24)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--model", default="deepseek-chat")

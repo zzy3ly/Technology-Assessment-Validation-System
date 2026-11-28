@@ -1,6 +1,6 @@
 # 工作流编排对照实验 v1
 
-执行日期：2026-10-13。结果目录：`test_outputs/workflow_ab_v1/`。
+执行日期：2026-10-13。结果目录：`tests/artifacts/workflow_ab_v1/`。
 
 ## 测试了什么
 

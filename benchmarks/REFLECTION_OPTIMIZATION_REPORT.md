@@ -1,6 +1,6 @@
 # 反思评估优化与验证 v2
 
-日期：2026-10-13。业务实现和实验均已落地。原始负收益实验完整保留在 `test_outputs/reflection_objective_v1/`；本轮资料在 `test_outputs/reflection_optimization_v2/`。
+日期：2026-10-13。业务实现和实验均已落地。原始负收益实验完整保留在 `tests/artifacts/reflection_objective_v1/`；本轮资料在 `tests/artifacts/reflection_optimization_v2/`。
 
 ## 为什么以前反而下降
 

@@ -1,6 +1,6 @@
 # 统一故障恢复实验 v1
 
-日期：2026-10-13。脚本 `benchmarks/run_recovery_ab.py`；数据及逐条证据 `test_outputs/recovery_ab_v1/`。本轮只新增实验文件，没有修改恢复实现来改善分数。
+日期：2026-10-13。脚本 `benchmarks/run_recovery_ab.py`；数据及逐条证据 `tests/artifacts/recovery_ab_v1/`。本轮只新增实验文件，没有修改恢复实现来改善分数。
 
 ## 设计与范围
 

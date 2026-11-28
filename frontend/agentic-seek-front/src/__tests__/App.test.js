@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import App from './App';
-import { ThemeProvider } from './contexts/ThemeContext';
-import ExecutionPanel from './components/ExecutionPanel';
+import App from '../App';
+import { ThemeProvider } from '../contexts/ThemeContext';
+import ExecutionPanel from '../components/ExecutionPanel';
 
 jest.mock('react-markdown', () => ({ __esModule: true, default: ({ children }) => <div>{children}</div> }));
 jest.mock('remark-gfm', () => ({ __esModule: true, default: () => {} }));

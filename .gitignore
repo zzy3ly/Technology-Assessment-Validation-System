@@ -234,3 +234,9 @@ zero_trust_notes.txt
 .vscode/
 .idea/
 Thumbs.db
+
+# Disposable inspection, smoke-test and benchmark outputs
+tmp/
+tests/artifacts/
+.screenshots/
+screenshots/

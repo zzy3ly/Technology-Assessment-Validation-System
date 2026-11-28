@@ -23,7 +23,7 @@ class ObjectiveReflectionTests(unittest.TestCase):
                 self.assertEqual(expected["fee"], fee)
 
     def test_saved_results_rescore_without_api(self):
-        root = Path(__file__).resolve().parents[1] / "test_outputs/reflection_objective_v1"
+        root = Path(__file__).resolve().parents[1] / "tests/artifacts/reflection_objective_v1"
         if not (root / "summary.json").exists():
             self.skipTest("Run the live experiment first")
         cases = build_dataset()["cases"]

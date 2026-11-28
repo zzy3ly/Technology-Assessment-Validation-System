@@ -118,7 +118,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--live', action='store_true', help='Actually call the configured model and execute tools')
     parser.add_argument('--cases', type=Path, default=ROOT / 'benchmarks/planner_grounding_cases.example.json')
-    parser.add_argument('--output', type=Path, default=ROOT / 'test_outputs/planner_grounding_ab.jsonl')
+    parser.add_argument('--output', type=Path, default=ROOT / 'tests/artifacts/planner_grounding_ab.jsonl')
     parser.add_argument('--repeats', type=int, default=1)
     parser.add_argument('--seed', type=int, default=7)
     args = parser.parse_args()

@@ -56,8 +56,8 @@ def main():
                      '定位根因后只最小修改 calculator.py，然后重新运行全部测试。'
                      '不要修改或删除测试，不要安装依赖，不要联网。尽量合并 coder 步骤，最后用中文报告证据。')
             row = run_task(client, query, skill='test-driven-code-repair')
-        report = Path(__file__).resolve().parents[1] / '.web-runtime' / f'live-{args.case}.json'
-        report.parent.mkdir(exist_ok=True)
+        report = Path(__file__).resolve().parents[2] / 'tests/artifacts/smoke' / f'live-{args.case}.json'
+        report.parent.mkdir(parents=True, exist_ok=True)
         report.write_text(json.dumps(row, ensure_ascii=False, indent=2), encoding='utf-8')
         print(json.dumps({'status': row['status'], 'task_id': row['id'], 'report': str(report),
                           'tokens': row['token_usage'], 'error': row['error']}, ensure_ascii=False), flush=True)

@@ -6,7 +6,7 @@
 
 ```powershell
 python -m benchmarks.validate_dataset
-python -m benchmarks.score_results --results test_outputs/benchmark_results.jsonl
+python -m benchmarks.score_results --results tests/artifacts/benchmark_results.jsonl
 ```
 
 每条 case 必须在全新会话和独立临时工作目录中执行；只能把 `prompt` 发给模型，不能泄漏 `expected`。运行器输出格式见 `result_schema.example.json`。

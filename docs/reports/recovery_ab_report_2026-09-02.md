@@ -62,7 +62,7 @@ Run the version-neutral suite from each repository with
 `AGENTICSEEK_PROJECT_ROOT` pointing to that repository:
 
 ```powershell
-.\.venv\Scripts\python.exe E:\CodeFile\agenticSeek\benchmarks\test_planner_recovery_compat.py
+.\.venv\Scripts\python.exe E:\CodeFile\agenticSeek\tests\test_planner_recovery_compat.py
 ```
 
 Run the improved recovery suite:

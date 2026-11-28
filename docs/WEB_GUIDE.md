@@ -84,12 +84,12 @@ npm test -- --watchAll=false --runInBand
 npm run build
 ```
 
-真实联调脚本 `scripts/web_live_smoke.py` 需要显式 `--allow-paid-model`；只用于验证链路，不是成功率评测。Skill 实验强制要求独立 WORK_DIR 名为 `web-skill-smoke`，不要拿真实业务仓库当故障注入样例。
+真实联调脚本 `tests/smoke/web_live_smoke.py` 需要显式 `--allow-paid-model`；只用于验证链路，不是成功率评测。Skill 实验强制要求独立 WORK_DIR 名为 `web-skill-smoke`，不要拿真实业务仓库当故障注入样例。
 
-浏览器脚本 `scripts/web_ui_smoke.cjs` 需要可用的 `playwright` Node 包及本机 Chrome；默认只做 UI 检查，添加 `--live` 才提交真实模型请求。结果与截图写入 `.web-runtime`。
+浏览器脚本 `tests/smoke/web_ui_smoke.cjs` 需要可用的 `playwright` Node 包及本机 Chrome；默认只做 UI 检查，添加 `--live` 才提交真实模型请求。联调结果与中间截图写入 `tests/artifacts/smoke/`，不混入 README 展示截图。
 
 2026-10-14 已恢复本机联网搜索：保留并改名隔离 Docker 损坏的临时通信目录，备份设置后关闭 Docker 自带 AI；没有重置或清理镜像、容器和数据卷。SearxNG 使用 `http://host.docker.internal:7897` 访问本机代理，并启用实测可用的 Bing。使用搜索时需保持代理客户端运行；若代理端口改变，请同步修改 `searxng/settings.yml` 的 `outgoing.proxies`，再执行 `docker restart searxng`。其他搜索引擎仍可能遇到验证码或限流，不保证全部可用。
 
-已通过真实 Web Agent 联调（Python 官网搜索、打开网页、带来源回答），详情见 `test_outputs/search_recovery_20261014.md`。启动命令为 `.\start_web.ps1 -SkipBuild -StartSearch`；需先启动 Docker Desktop。若 Docker 再次出现同类 socket 错误，先退出 Docker 后检查临时目录，必要时用管理员 PowerShell 改名保留；不要恢复出厂设置。
+已通过真实 Web Agent 联调（Python 官网搜索、打开网页、带来源回答），详情见 `tests/artifacts/search_recovery_20261014.md`。启动命令为 `.\start_web.ps1 -SkipBuild -StartSearch`；需先启动 Docker Desktop。若 Docker 再次出现同类 socket 错误，先退出 Docker 后检查临时目录，必要时用管理员 PowerShell 改名保留；不要恢复出厂设置。
 
 默认只监听 127.0.0.1，并拒绝外部网页来源的执行请求。系统能读写文件、执行程序，**不要直接暴露公网**；生产部署还需要身份认证、用户隔离、工具沙箱、资源配额和审计。未单独实测原自动路由模型以及 C/Java/Go 等全部语言运行环境。

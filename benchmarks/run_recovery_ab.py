@@ -249,7 +249,7 @@ def summarize(rows):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output", type=Path, default=ROOT / "test_outputs/recovery_ab_v1")
+    parser.add_argument("--output", type=Path, default=ROOT / "tests/artifacts/recovery_ab_v1")
     parser.add_argument("--legacy-root", type=Path, default=Path(r"E:\CodeFile\agenticSeek - 副本"))
     parser.add_argument("--worker", choices=("legacy", "current", "current_restart"))
     parser.add_argument("--project-root", type=Path)
@@ -257,7 +257,7 @@ def main():
     if args.worker:
         os.environ["AGENTICSEEK_PROJECT_ROOT"] = str(args.project_root)
         with contextlib.redirect_stdout(io.StringIO()):
-            ns = runpy.run_path(str(ROOT / "benchmarks/test_planner_recovery_compat.py"), run_name="recovery_import")
+            ns = runpy.run_path(str(ROOT / "tests/test_planner_recovery_compat.py"), run_name="recovery_import")
             cls = ns["PlannerAgent"]
             cases = json.loads((args.output / "dataset.json").read_text(encoding="utf-8"))["cases"]
             rows = [asyncio.run(asyncio.wait_for(replay(cls, case, args.worker), 10)) for case in cases]

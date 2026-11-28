@@ -62,4 +62,4 @@ EvaluationAgent 的返回理由列出了13、14、15、16、19五个工作日，
 .\.venv\Scripts\python.exe -m unittest tests.test_reflection_objective tests.test_reflection_evaluation -v
 ```
 
-默认复用逐阶段缓存，不重复付费；新鲜独立运行需指定新的 --output 目录。数据和所有原始调用位于 `test_outputs/reflection_objective_v1/`；`summary.json` 保存指标，`manifest.json` 保存本轮 Agent 和 Prompt 的内容哈希。
+默认复用逐阶段缓存，不重复付费；新鲜独立运行需指定新的 --output 目录。数据和所有原始调用位于 `tests/artifacts/reflection_objective_v1/`；`summary.json` 保存指标，`manifest.json` 保存本轮 Agent 和 Prompt 的内容哈希。

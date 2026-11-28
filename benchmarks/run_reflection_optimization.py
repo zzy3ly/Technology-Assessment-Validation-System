@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from benchmarks.run_reflection_objective import CachedLiveProvider, build_dataset, score
 
-OUTPUT = ROOT / 'test_outputs/reflection_optimization_v2'
+OUTPUT = ROOT / 'tests/artifacts/reflection_optimization_v2'
 
 
 def holdout_dataset():
@@ -90,7 +90,7 @@ def execute_case(case, split, classes, tools_cls):
     folder.mkdir(parents=True,exist_ok=True)
     public={key:case[key] for key in ('query','requirements','evidence')}
     if split=='regression':
-        old=json.loads((ROOT/'test_outputs/reflection_objective_v1'/case['id']/'result.json').read_text(encoding='utf-8'))
+        old=json.loads((ROOT/'tests/artifacts/reflection_objective_v1'/case['id']/'result.json').read_text(encoding='utf-8'))
         baseline=old['before_answer']
         old_final=old['final_answer']
     else:

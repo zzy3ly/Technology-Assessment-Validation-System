@@ -146,7 +146,7 @@ def metrics(rows):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--legacy-root", type=Path, default=Path(r"E:\CodeFile\agenticSeek - 副本"))
-    parser.add_argument("--output", type=Path, default=ROOT / "test_outputs/workflow_ab_v1")
+    parser.add_argument("--output", type=Path, default=ROOT / "tests/artifacts/workflow_ab_v1")
     parser.add_argument("--worker", choices=["legacy", "current", "current_no_retry"])
     parser.add_argument("--project-root", type=Path)
     args = parser.parse_args()
@@ -154,7 +154,7 @@ def main():
         os.environ["AGENTICSEEK_PROJECT_ROOT"] = str(args.project_root)
         # Reuse dependency stubs only; no test case from this helper is executed.
         with contextlib.redirect_stdout(io.StringIO()):
-            namespace = runpy.run_path(str(ROOT / "benchmarks/test_planner_recovery_compat.py"), run_name="workflow_import")
+            namespace = runpy.run_path(str(ROOT / "tests/test_planner_recovery_compat.py"), run_name="workflow_import")
             cls = namespace["PlannerAgent"]
             dataset = json.loads((args.output / "dataset.json").read_text(encoding="utf-8"))
             rows = [asyncio.run(replay(cls, case, args.worker)) for case in dataset["cases"]]

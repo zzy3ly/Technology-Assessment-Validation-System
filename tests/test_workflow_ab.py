@@ -19,7 +19,7 @@ class WorkflowBenchmarkAudit(unittest.TestCase):
         self.assertEqual(score["false_success_rate_claimed"], 1 / 2)
 
     def test_saved_results_match_independent_artifact_oracle(self):
-        root = Path(__file__).resolve().parents[1] / "test_outputs/workflow_ab_v1"
+        root = Path(__file__).resolve().parents[1] / "tests/artifacts/workflow_ab_v1"
         cases = {c["id"]: c for c in build_dataset()["cases"]}
         for mode in ("legacy", "current", "current_no_retry"):
             rows = json.loads((root / f"{mode}.json").read_text(encoding="utf-8"))["rows"]

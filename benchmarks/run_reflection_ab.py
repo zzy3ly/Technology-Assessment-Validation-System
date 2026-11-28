@@ -71,7 +71,7 @@ async def run(output: Path) -> dict:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output", type=Path, default=ROOT / "test_outputs" / "reflection_ab.jsonl")
+    parser.add_argument("--output", type=Path, default=ROOT / "tests/artifacts" / "reflection_ab.jsonl")
     args = parser.parse_args()
     asyncio.run(run(args.output))
 

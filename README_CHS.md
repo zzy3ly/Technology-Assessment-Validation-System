@@ -39,10 +39,10 @@ sources/       Agent、状态机、故障恢复、工具和 Web 运行时
 prompts/       Planner 与各专业 Agent 的提示词
 skills/        示例 Skill 及其策略资源
 frontend/      React Web 控制台
-tests/         单元、工作流、恢复、Web 和 Skill 测试
+tests/         单元、回归、评测审计与端到端检查；artifacts/ 为本地生成数据
 benchmarks/    测试集、实验脚本和评测报告
 searxng/       搜索服务配置
-scripts/       安装和联调脚本
+scripts/       安装辅助脚本
 docs/          架构、贡献、安全说明和截图
 ```
 

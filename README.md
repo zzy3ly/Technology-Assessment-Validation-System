@@ -41,10 +41,10 @@ sources/       Agents, workflow state machine, recovery, tools, Web runtime
 prompts/       Planner and specialist-agent prompts
 skills/        Example Skill and Skill policy resources
 frontend/      React Web console
-tests/         Unit, workflow, recovery, Web, and Skill tests
+tests/         Unit, regression, benchmark audits and smoke checks; artifacts/ holds local outputs
 benchmarks/    Datasets, experiment runners, and scoring reports
 searxng/       Search service configuration
-scripts/       Local installation and smoke-test scripts
+scripts/       Local installation helpers
 docs/          Architecture, contribution, security, and screenshots
 ```
 

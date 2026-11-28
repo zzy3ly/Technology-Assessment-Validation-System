@@ -1,0 +1,8 @@
+{
+  "kind": "sqlite",
+  "path": "data/ledger.db",
+  "table": "payments",
+  "amount_column": "amount_cents",
+  "status_column": "status",
+  "included_status": "paid"
+}

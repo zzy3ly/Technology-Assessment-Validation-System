@@ -77,6 +77,16 @@ class GroundedPlannerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.agent.last_workflow_context.planning_query_count, 2)
         self.assertEqual(self.agent.llm_request.await_count, 4)
 
+    async def test_bare_json_query_and_plan_are_accepted(self):
+        (self.root / 'module.txt').write_text('real evidence', encoding='utf-8')
+        self.agent.llm_request = AsyncMock(side_effect=[
+            (json.dumps({'queries': [{'tool': 'read_file', 'arguments': {'path': 'module.txt'}}]}), ''),
+            (json.dumps({'plan': [workflow.plan('1')[0][1]]}), ''),
+        ])
+        _, info = await self.agent.process('goal', None)
+        self.assertEqual(json.loads(info)['state'], 'succeeded')
+        self.assertEqual(self.agent.last_workflow_context.planning_query_count, 1)
+
     async def test_tool_timeout_becomes_evidence_and_does_not_abort_plan(self):
         context = WorkflowContext('goal')
         self.agent.last_workflow_context = context

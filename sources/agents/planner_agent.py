@@ -292,6 +292,14 @@ class PlannerAgent(Agent):
             self.memory.push('user', self._planning_prompt(retry_prompt))
             answer, reasoning = await self.llm_request()
             self.last_plan_attempts += 1
+            # A bare JSON object is the same structured request as a fenced one.
+            # Real providers do not consistently retain Markdown fences.
+            if '```' not in answer:
+                try:
+                    if isinstance(json.loads(answer.strip()), dict):
+                        answer = '```json\n' + answer.strip() + '\n```'
+                except (ValueError, TypeError):
+                    pass
             if allow_no_update and answer.strip().strip('"') == "NO_UPDATE":
                 return []
             if self._has_planning_tools():

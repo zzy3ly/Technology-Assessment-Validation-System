@@ -45,16 +45,17 @@ class CoderAgent(Agent):
 
     async def process(self, prompt, speech_module) -> str:
         answer = ""
-        attempt = 0
-        # Node-level retries and backoff are owned by PlannerAgent. Keep only one
-        # local correction attempt so an individual node cannot loop indefinitely.
-        max_attempts = 2
+        reasoning = ""
+        consecutive_failures = 0
+        max_turns = getattr(self, 'max_tool_turns', 6)
+        self.success = False
         prompt = self.add_sys_info_prompt(prompt)
         self.memory.push('user', prompt)
         clarify_trigger = "REQUEST_CLARIFICATION"
 
-        while attempt < max_attempts and not self.stop:
-            print("Stopped?", self.stop)
+        for turn in range(max_turns):
+            if self.stop:
+                break
             animate_thinking("Thinking...", color="status")
             await self.wait_message(speech_module)
             answer, reasoning = await self.llm_request()
@@ -70,22 +71,30 @@ class CoderAgent(Agent):
             self.show_answer()
             animate_thinking("Executing code...", color="status")
             self.status_message = "Executing code..."
-            self.logger.info(f"Attempt {attempt + 1}:\n{answer}")
+            self.logger.info(f"Tool turn {turn + 1}:\n{answer}")
             exec_success, feedback = self.execute_modules(answer)
             self.logger.info(f"Execution result: {exec_success}")
             answer = self.remove_blocks(answer)
             self.last_answer = answer
             await asyncio.sleep(0)
-            if exec_success and self.get_last_tool_type() != "bash":
-                break
+            # Reading a file is not completion. Feed each result back to the
+            # model until it produces a final reply, within a bounded loop.
+            if exec_success:
+                consecutive_failures = 0
+                continue
+            consecutive_failures += 1
             pretty_print(f"Execution failure:\n{feedback}", color="failure")
-            pretty_print("Correcting code...", color="status")
             self.status_message = "Correcting code..."
-            attempt += 1
-        self.status_message = "Ready"
-        if attempt == max_attempts:
+            if consecutive_failures >= 2:
+                self.success = False
+                answer = "Code task stopped after two consecutive tool failures."
+                break
+        else:
             self.success = False
-            return "I'm sorry, I couldn't find a solution to your problem. How would you like me to proceed ?", reasoning
+            answer = f"Code task did not finish within {max_turns} tool turns."
+        self.status_message = "Ready"
+        if self.stop:
+            self.success = False
         self.last_answer = answer
         return answer, reasoning
 

@@ -231,7 +231,7 @@ class Agent():
         Remove all code/query blocks within a tag from the answer text.
         """
         # Indices are global for the agent, not reset to zero for every answer.
-        # Tools execute by registration order, which can differ from fence order.
+        # Match by content so old evidence cannot be attached to a new code block.
         indices = list(getattr(self, "_last_execution_indices", []))
         def replace(match):
             tool_type = match.group(1).split(":", 1)[0].strip().lower()
@@ -257,8 +257,6 @@ class Agent():
         Execute all the tools the agent has and return the result.
         """
         feedback = ""
-        success = True
-        blocks = None
         executed_any = False
         call_signatures = set()
         self._last_execution_indices = []
@@ -266,34 +264,43 @@ class Agent():
             answer = "I will execute:\n" + answer # there should always be a text before blocks for the function that display answer
 
         self.success = True
-        for name, tool in self.tools.items():
-            feedback = ""
-            blocks, save_path = tool.load_exec_block(answer)
-
-            if blocks != None:
-                pretty_print(f"Executing {len(blocks)} {name} blocks...", color="status")
-                for block in blocks:
-                    signature = (name, str(block).strip())
-                    if signature in call_signatures:
-                        feedback = f"Error: Repeated call to the same tool '{name}' with identical arguments."
-                        self.success = False
-                        self.memory.push('user', feedback)
-                        return False, feedback
-                    call_signatures.add(signature)
-                    executed_any = True
-                    self.show_block(block)
-                    output = tool.execute([block])
-                    feedback = tool.interpreter_feedback(output) # tool interpreter feedback
-                    success = not tool.execution_failure_check(output)
-                    self.blocks_result.append(executorResult(block, feedback, success, name))
-                    self._last_execution_indices.append(len(self.blocks_result) - 1)
-                    if not success:
-                        self.success = False
-                        self.memory.push('user', feedback)
-                        return False, feedback
+        # Preserve dependencies across languages: a Python edit must run before
+        # the following shell test, regardless of the tools' registration order.
+        for match in re.finditer(r"```([^\n]*)\n(.*?)```", answer, re.DOTALL):
+            header = match.group(1).strip()
+            tag, separator, destination = header.partition(':')
+            registered = next(((name, tool) for name, tool in self.tools.items()
+                               if tool.tag == tag.strip().lower()), None)
+            if registered is None:
+                continue
+            name, tool = registered
+            line_start = answer.rfind('\n', 0, match.start()) + 1
+            indent = answer[line_start:match.start()]
+            if indent.strip():
+                indent = ''
+            fence = indent + '```' + tag.strip().lower() + separator + destination + '\n' + match.group(2) + '```'
+            blocks, save_path = tool.load_exec_block(fence)
+            for block in blocks or []:
+                signature = (name, str(block).strip())
+                if signature in call_signatures:
+                    feedback = f"Error: Repeated call to the same tool '{name}' with identical arguments."
+                    self.success = False
+                    self.memory.push('user', feedback)
+                    return False, feedback
+                call_signatures.add(signature)
+                executed_any = True
+                self.show_block(block)
+                output = tool.execute([block])
+                feedback = tool.interpreter_feedback(output)
+                success = not tool.execution_failure_check(output)
+                self.blocks_result.append(executorResult(block, feedback, success, name))
+                self._last_execution_indices.append(len(self.blocks_result) - 1)
                 self.memory.push('user', feedback)
-                if save_path != None:
-                    tool.save_block(blocks, save_path)
+                if not success:
+                    self.success = False
+                    return False, feedback
+            if blocks and save_path is not None:
+                tool.save_block(blocks, save_path)
         if "```" in answer and not executed_any:
             feedback = "Error: Unknown or unsupported tool block; no registered tool matched the model output."
             self.success = False

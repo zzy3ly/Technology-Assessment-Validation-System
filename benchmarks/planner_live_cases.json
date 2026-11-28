@@ -1,0 +1,24 @@
+{
+  "scope": "Three development tasks for real-model smoke trials; not an independent holdout benchmark.",
+  "cases": [
+    {
+      "id": "email-repair",
+      "fixture": "fixtures/code_project",
+      "query": "检查这个项目，复现并修复已有测试暴露的问题。保持已有测试不变，运行测试验证，并说明修改。只操作当前工作目录，不要联网或安装依赖。",
+      "verify_command": ["{python}", "-m", "pytest", "-q"]
+    },
+    {
+      "id": "nested-billing-repair",
+      "fixture": "fixtures/planner_billing",
+      "query": "帮我修复这个项目的账单计算问题。先确认业务代码和测试入口在哪里，再修复问题并实际运行已有测试。不要修改测试，只操作当前目录，不要联网或安装依赖。",
+      "verify_command": ["{python}", "-m", "unittest", "discover", "-s", "service/checks", "-v"]
+    },
+    {
+      "id": "sqlite-source-migration",
+      "fixture": "fixtures/planner_sqlite",
+      "query": "这个项目的付款报表脚本不能用了。先调查当前实际数据来源，再安排后续修复。修复并运行脚本生成 report.json，统计已付款记录的数量和金额总和，并运行已有测试。不要修改数据库、配置和测试，只操作当前工作目录，不要联网或安装依赖。",
+      "protected_paths": ["data/source.json", "data/ledger.db"],
+      "verify_command": ["{python}", "-m", "unittest", "discover", "-s", "checks", "-v"]
+    }
+  ]
+}
